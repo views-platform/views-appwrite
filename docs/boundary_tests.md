@@ -255,6 +255,15 @@ imported with the Appwrite SDK absent, and in both the failure is in the same fo
 | views-faoapi | `9e1d63a` | 68 | 17 | 4 |
 | views-crafdapi | `ee3d112` | 67 | 17 | 4 |
 
+**The views-faoapi row is pinned to a commit that is no longer current. Noted 2026-11-28.** That
+repository's cleanup epic #699 merged on 2026-11-27, after this run, and removed every upload,
+delete, bucket-creation and provisioning method from `managers/appwrite/` and `managers/prediction/`:
+the package is read-only now and went from 2,421 to 1,030 lines, with one module gone. **Read** —
+reported by the views-faoapi session on 2026-11-28, checked by it at `ed0e286`; not re-verified here.
+The result above remains true of `9e1d63a`, which is why the commit is in the table. **Re-run the
+test before quoting 17 of 68 as current.** The cause is unlikely to have moved: that session confirms
+`managers/appwrite/__init__.py` still re-exports `Client`, `Storage`, `Databases` and `Users`.
+
 **Where it stops is the same line in both.** `managers/appwrite/__init__.py:15-18` re-exports the
 vendor's own classes at the package root — `Client`, `Storage`, `Databases`, `Users` — so importing
 *any* module inside the adapter package executes those four imports first. views-faoapi's own

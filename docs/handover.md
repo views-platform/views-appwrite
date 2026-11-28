@@ -317,7 +317,8 @@ drawings, plus seven chapter extracts),
 **Test 4 was the previous answer to this question. It has been run — 2026-11-27 — and both partner
 APIs fail it.** The strictest clause in Martin's description of an architectural boundary is now
 measured rather than argued: `views-faoapi` and `views-crafdapi` cannot be imported with the Appwrite
-SDK absent, seventeen of about sixty-seven modules in each fail, and the application object itself is
+SDK absent, seventeen of about sixty-seven modules in each fail — measured at views-faoapi `9e1d63a`
+and views-crafdapi `ee3d112`, and views-faoapi has changed since, so re-run before quoting it — and the application object itself is
 among them. **But the miss is shallow and the same in both**: four files in `src/` import the vendor,
 and one of those four — the adapter package's `__init__.py` — re-exports `Client`, `Storage`,
 `Databases` and `Users` at the package root, which is what pulls the other thirteen modules down. The
