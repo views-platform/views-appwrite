@@ -222,8 +222,31 @@ never emitting either side, never logging a digest of a secret, and never writin
 artefact. The comparison's output is a name and a verdict. **Read**, raised by the views-models
 session on 2026-11-29 while designing their validator (their #761).
 
+**And do not read "there is a test for it" as "the property holds".** views-postprocessing's
+`test_the_environment_refusal_logs_names_and_never_values` guards the **output**: it sets a sentinel
+secret, triggers the refusal, and asserts the sentinel reaches no log record. A function that began
+reading values and comparing them in memory would still pass it — correctly, because this prohibition
+permits exactly that. The test forbids *emitting*, not *reading*. **Read**, reported by that session
+on 2026-11-29.
+
 The fourth instance is **read** — views-models PR #760, reported 2026-11-29, open at the time of
 writing and not re-run here.
+
+### The same shape outside credentials: a negative search result
+
+**The family is not only about environments.** On 2026-11-29 the views-postprocessing session
+searched this repository for rule 2 and reported that it existed nowhere but in a commit subject. It
+was in the body of the file they had pinned. The command was
+`git grep -n "assert the value that arrives"` — case-sensitive, carrying the wording of the commit
+*subject* (*"not that a name exists"*) against a body that says *"never"* and opens with a capital
+`A`. Two near misses in one command, and a confident `no match`. My own first search for the same
+sentence missed it too, by the capital alone.
+
+**So: a negative result from a search is evidence about the search, not about the code.** It is rule
+2 wearing different clothes — the tool reported on the *name* of the thing rather than on the thing,
+and the answer was *no*. The operational form of this warning, with the commands that avoid it, is in
+`docs/boundary_tests.md` under the note on the instrument; it is cross-referenced here because the
+two were being kept apart as a tooling quirk and a credential hazard when they are one shape.
 
 ### One repository cannot acquire this shape, and how it got there is the transferable part
 
