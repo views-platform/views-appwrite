@@ -213,6 +213,15 @@ views-appwrite#9 (O1):**
 3. Treat a whitespace-only value as absent, and `unset` the name, so that what a loader reports and
    what the child receives are the same thing.
 
+**A constraint pulls against rule 2, and it is recorded here so that nobody resolves it by printing
+something.** Verification must not render the value. views-models already pins this for the secret
+with `test_the_secret_value_is_never_rendered`, and **a digest is not an escape hatch**: a short
+secret's digest is brute-forceable, so emitting one is emitting the secret slowly. So *assert the
+value that arrives* means comparing, in memory, against what the loader recorded that it set —
+never emitting either side, never logging a digest of a secret, and never writing one to an
+artefact. The comparison's output is a name and a verdict. **Read**, raised by the views-models
+session on 2026-11-29 while designing their validator (their #761).
+
 The fourth instance is **read** — views-models PR #760, reported 2026-11-29, open at the time of
 writing and not re-run here.
 
