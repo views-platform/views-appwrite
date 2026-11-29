@@ -16,7 +16,7 @@
 > plan to exist, while the artifacts five repositories actually depend on got a single table.
 > The plan is good and stays ready-to-execute (Decision Log #10); it simply is not the front door.
 
-## Before you act on any of this — three things have changed since it was written
+## Before you act on any of this — four things have changed since it was written
 
 1. **The trigger is not what §Triggers below says.** The operator ruled on 2026-08-02
    (views-appwrite#23) that extraction is reconsidered when **three consumer APIs** exist —
@@ -34,6 +34,18 @@
 
 3. **`SessionAuth` is gone platform-wide** and must not be reintroduced — views-pipeline-core
    deleted it (#344), which closed seam contract §9 O3 and drove registry v1.5.1.
+
+4. **The package design below is for a library, and the decision is a service.** §"What This
+   Package Contains" lists modules a consumer would import — `client`, `storage`, `metadata`,
+   `cache`, `compat`, `datastore`, `auth`. ADR-012 decides a program nobody installs, reached over
+   HTTP, and the operator has confirmed that form repeatedly. Read those module lists as a
+   **catalogue of what the gateway must cover**, not as an import surface.
+
+   **Its internal shape was decided on 2026-11-29** and is recorded as a dated entry in ADR-012:
+   two layers, following Feathers ch. 15. The HTTP routes speak VIEWS' words — audiences and runs —
+   and a thin skin inside mirrors the Appwrite SDK and is the only code that imports it. Routes
+   shaped like the vendor's own API would be its vocabulary republished over HTTP, which is what the
+   whole effort exists to stop.
 
 ## Current posture
 
