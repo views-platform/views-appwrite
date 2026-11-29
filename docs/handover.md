@@ -124,6 +124,12 @@ rule — *similar shape is not evidence*. About **250 lines** are genuinely shar
 
 ## 5. What has been decided, and by whom
 
+- **The gateway's code lives in this repository, and the gateway is a program, not a package.**
+  Operator decision, stated repeatedly and most recently on 2026-11-29. **This is not an open
+  question.** Two things in this repository make it look open and neither is authority: `#214`
+  proposes freezing this repository to the coordinate registry alone, and ADR-012 still carries the
+  status *Proposed*. Both are bookkeeping that has not caught up. **Do not ask the operator to
+  re-decide it, and do not describe it as a decision you made.** He has had to say it many times.
 - **Phase 1 of the shared client is ACTIVATED.** Operator decision, 2026-11-17, recorded as Decision
   Log **#12** in `roadmap_shared_client.md`. Trigger **T3** fired — a bug needing the same fix in
   every copy — when Appwrite 1.8's TablesDB rename landed. Epic **views-appwrite#187**, stories
@@ -137,9 +143,11 @@ rule — *similar shape is not evidence*. About **250 lines** are genuinely shar
   waiting on the operator — **closed 2026-11-19**. Stories #600 through #604 are closed, including
   the delivery-path switch; #605 through #609 are open. The roadmap's text on this point is stale and
   reading it will cost you a day of waiting for nothing.
-- **ADR-012, "The Appwrite Gateway" — status Proposed.** Decides a service on a Hetzner host that
-  nobody installs, reached over HTTP. It has five challenge entries and the latest says three of the
-  four sources read point at a *library* instead.
+- **ADR-012, "The Appwrite Gateway" — status Proposed, but the decision in it is not.** It decides
+  a service on a Hetzner host that nobody installs, reached over HTTP, and the operator has
+  confirmed that form repeatedly. Its five challenge entries — the latest noting that three of four
+  sources read point at a *library* — are arguments on the record, not an open question. The
+  *Proposed* status is stale; treat the service form as settled.
 - **A public repository never records which organisation holds a key**, nor a key name that
   identifies one. Operator instruction, 2026-11-25. Both `views-appwrite` and `views-crafdapi` are
   public. Holders are lettered Partner A and Partner B.
