@@ -176,6 +176,16 @@ and `pod_run_crafd_chain.sh:242` — which is why a name nobody enumerated is st
 `pod_run_fao_delivery.sh` is not one of them: it is the laptop-side delivery driver and it *requires*
 the datastore credential.
 
+**That refusal is deliberate foresight, not luck, and the record should say so.** It is
+views-models#721, and its own comment states the intent — *"Guide rule 5, as a PATTERN not a roster
+(#721): any `APPWRITE_*` on rented hardware is a finding"* — with `pod_run_chrome_box.sh:252` and
+`pod_run_crafd_chain.sh:236` naming spellings that did not exist yet. **Read**, corrected by the
+views-models session on 2026-11-29 after an earlier version of this section implied luck.
+
+**The rule it embodies is worth stating beside the one below, because it is its positive twin: ask
+the system what exists, rather than asking a list.** A roster of credential names goes stale the day
+someone mints a new one; `compgen -v` cannot.
+
 ### The family, now with four instances
 
 Each was found independently, in a different place, by a different session. The shape is the same
@@ -187,6 +197,11 @@ every time: **a check asked whether a name was there, and the answer was yes.**
 | §3.1, library | the name, exported | the pre-rotation value, from a sourced file |
 | §3.1, operator shell | the name, exported | the pre-rotation value, from `/root/.secrets` |
 | views-models PR #760 | the name, declared | whitespace — accepted as *declared*, failing later as a 401 |
+
+The fourth had **two carriers**, not one: an exported space or tab, and `NAME=" "` in a `.env` file,
+where the loader's own quote-stripping turned a quoted space into a bare one. The second is the
+harder case, because the extraction logic *produced* the bad value rather than passing one through —
+a check written against "what the file contains" would not have seen it.
 
 **So the rule for this seam, and it is the one worth carrying into the rotation design in
 views-appwrite#9 (O1):**
@@ -200,6 +215,21 @@ views-appwrite#9 (O1):**
 
 The fourth instance is **read** — views-models PR #760, reported 2026-11-29, open at the time of
 writing and not re-run here.
+
+### The counterweight, which matters as much as the rule
+
+**Applying rule 3 destroys information, and the platform has only one copy of it left.** Once a
+loader treats whitespace as absent and `unset`s the name, a mistyped key and a key nobody set arrive
+downstream as **the same absence**. views-postprocessing named this consequence and views-models
+registered it as their **C-202**: the distinction now survives in exactly one `echo` line in one shell
+function. Nothing downstream consumes it, no exit code reflects it, no artefact records it. A later
+tidy-up that merged those two messages into one would delete this platform's only way to tell *"the
+operator mistyped it"* from *"nobody set it"*, and nothing would report the loss. It is guarded there
+by a test requiring the two messages to differ. **Read**, reported 2026-11-29.
+
+**So O1's design carries both halves.** Having stopped trusting that a name is present, do not also
+stop recording *why* it was not: a verification step says which value arrived, **and** an absence says
+which kind of absence it was.
 
 ## 4. Every surface that holds a key value
 
