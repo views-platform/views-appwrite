@@ -18,7 +18,7 @@
 [meta]
 contract = "The Appwrite Seam Contract"
 former_contract_name = "PLATFORM-001"   # retired 2026-07-31 by ADR-011
-version = "1.9.2"                          # Versions in lockstep with the contract (§10);
+version = "1.9.3"                          # Versions in lockstep with the contract (§10);
                                            # docs/validate_docs.sh checks 7 and 8 enforce it.
 obliges_consumers_since = "1.5.2"          # THE NUMBER A CONSUMER SHOULD PIN AGAINST (§10.1).
                                            # Derived: the newest [edition] row with
@@ -208,6 +208,29 @@ summary = "Removed the retired [unmodelled.session_auth_email_password] entry; c
 [edition."1.5.2"]
 obliges_consumers = true
 summary = "NEW [contract.UNCRAFD_CONSUMER_DOCUMENT_NAME]. A contract row names two parties and asks each to bind to it (vpp#238, views-crafdapi#53)."
+
+[edition."1.9.3"]
+obliges_consumers = false
+summary = """A comment in this file named the wrong script and the wrong mechanism for how the UN
+FAO delivery receives its coordinates.
+
+The C-51 commentary said `un_fao/run.sh` exports GITHUB_TOKEN and APPWRITE_DATASTORE_API_KEY from
+`.env`, and that coordinates reach the child process only from that file. Checked at views-models
+6d4a4b17 and 1bd8f097: `apis/un_fao/run.sh` is the old manual launcher for the faoapi WEB SERVICE,
+it sources the repo-root `.env`, and it exports only GITHUB_TOKEN. The delivery is a different path
+entirely — declared in `deliveries/un_fao.py`, launched through `tools/launcher/postprocessor.sh`,
+which sources `tools/credentials/platform_env.sh` and calls `platform_env_require_registry`.
+
+The conclusion was right and is kept: a raise leaves the delivery with no coordinates at all,
+because they come from this file and nowhere else. Only the evidence under it changes.
+
+WHY IT WAS WORTH AN EDITION RATHER THAN A SILENT EDIT. views-faoapi is retiring that launcher
+(views-models#284). A reviewer who read this passage while doing so would have concluded the monthly
+delivery's coordinates were at risk, and they are not. A wrong fact that points at a real decision is
+not a typo.
+
+NO CLAUSE CHANGES, NO VALUE CHANGES, NOTHING TO RE-PIN. Comment text only; obliges_consumers_since
+stays at 1.5.2."""
 
 [edition."1.9.2"]
 obliges_consumers = false
@@ -498,9 +521,23 @@ value = "UNFAO File Metadata"
 #
 # Both are dangerous here, for different reasons:
 #
-#   - A raise means the delivery gets NO coordinates at all. `un_fao/run.sh`
-#     exports only GITHUB_TOKEN and APPWRITE_DATASTORE_API_KEY from `.env`, so
-#     coordinates reach the child process ONLY from this file.
+#   - A raise means the delivery gets NO coordinates at all. The UN FAO delivery
+#     is declared in views-models `deliveries/un_fao.py` and launched through
+#     `tools/launcher/postprocessor.sh`, which sources
+#     `tools/credentials/platform_env.sh` — "the only writer of Appwrite
+#     coordinates and the Appwrite secret" in its own words — and then calls
+#     `platform_env_require_registry`. So coordinates reach the child process
+#     from THIS FILE and nowhere else, which is what makes a raise fatal.
+#
+#     CORRECTED 2026-11-29 (v1.9.3). This passage used to say `un_fao/run.sh`
+#     exports GITHUB_TOKEN and APPWRITE_DATASTORE_API_KEY from `.env`. That is
+#     the wrong script and the wrong mechanism. `apis/un_fao/run.sh` is the old
+#     manual launcher for the faoapi *web service*, not the delivery; checked at
+#     views-models 6d4a4b17 it sources the repo-root `.env` and exports only
+#     GITHUB_TOKEN. It is itself proposed for retirement (views-models#284). The
+#     conclusion the passage drew was right; the evidence under it was not, and
+#     anyone reviewing that retirement would have read this and concluded the
+#     monthly delivery was at risk. It is not.
 #   - A skip is worse, because it is silent. The delivery runs against a registry
 #     that is missing exactly the names nobody filled in, and nothing says so.
 #
