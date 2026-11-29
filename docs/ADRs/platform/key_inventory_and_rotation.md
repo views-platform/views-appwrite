@@ -142,6 +142,141 @@ time twice.
 **Therefore the inventory below is keyed by console key, never by variable name.** If you are
 holding a checklist organised by variable name, throw it away.
 
+### 3.1 Sourcing a dotenv file to read one name silently reinstates every other name in it
+
+**Reproduced in views-models on 2026-11-29**, before it ever reached a rotation — their #755, PR #758,
+merged `7e124af2`. **Read**: reported by that session, not re-run here.
+
+The shape. A loader needs one new name out of `.env` — in their case the CRAF'd publisher key — and
+gets it by sourcing the file. **Sourcing sets every name in the file, not the one you came for.** So:
+
+- the operator exports a freshly rotated `APPWRITE_DATASTORE_API_KEY` into the shell;
+- `.env` still holds the pre-rotation value, which is exactly the state a rotation creates;
+- the loader sources `.env` for the publisher key and replaces the rotated value with the stale one;
+- **exit 0, no warning.** The child process received the old key while the shell held the new one.
+
+**Why nothing caught it.** Their validator asserts that the *name* is exported. It never asserts which
+*value* arrives. A presence check cannot see this class of fault at all, and the window it opens is
+precisely the one a rotation creates: after the shell is updated and before the file is. A rotation
+could therefore appear to succeed while the old key went on being used.
+
+**The same thing happens in the operator's own shell, and nothing warns them there either.**
+`set -a; . /root/.secrets; set +a` on the GPU pod, run *after* exporting a freshly rotated key,
+overwrites it with the file's value by the same mechanism. **Checked 2026-11-29** at views-models
+`d05f050d`: `tools/podrun/pod_run_fao_delivery.sh` **sources nothing itself** — it has no executable
+sourcing line, and `/root/.secrets` appears twice as text only, a comment at `:159` and an `echo` of
+the shape at `:241`. So this one is visible and deliberate rather than hidden in a library, and the
+ordering is the operator's to get right. The outcome is identical. *(An earlier note here guessed that
+script did the sourcing. It does not; the views-models session checked and was right.)*
+
+**Why that script is the one that holds a publish secret at all. Checked 2026-11-29.** The three
+rented-hardware runners refuse any Appwrite credential by pattern rather than by roster —
+`compgen -v | grep -E '^APPWRITE_'` at `pod_run_baseline_arms.sh:130`, `pod_run_chrome_box.sh:258`
+and `pod_run_crafd_chain.sh:242` — which is why a name nobody enumerated is still caught.
+`pod_run_fao_delivery.sh` is not one of them: it is the laptop-side delivery driver and it *requires*
+the datastore credential.
+
+**That refusal is deliberate foresight, not luck, and the record should say so.** It is
+views-models#721, and its own comment states the intent — *"Guide rule 5, as a PATTERN not a roster
+(#721): any `APPWRITE_*` on rented hardware is a finding"* — with `pod_run_chrome_box.sh:252` and
+`pod_run_crafd_chain.sh:236` naming spellings that did not exist yet. **Read**, corrected by the
+views-models session on 2026-11-29 after an earlier version of this section implied luck.
+
+**The rule it embodies is worth stating beside the one below, because it is its positive twin: ask
+the system what exists, rather than asking a list.** A roster of credential names goes stale the day
+someone mints a new one; `compgen -v` cannot.
+
+### The family, now with four instances
+
+Each was found independently, in a different place, by a different session. The shape is the same
+every time: **a check asked whether a name was there, and the answer was yes.**
+
+| | What was present | What arrived |
+|---|---|---|
+| §3 | `APPWRITE_DATASTORE_API_KEY`, everywhere | four different keys, depending on the machine |
+| §3.1, library | the name, exported | the pre-rotation value, from a sourced file |
+| §3.1, operator shell | the name, exported | the pre-rotation value, from `/root/.secrets` |
+| views-models PR #760 | the name, declared | whitespace — accepted as *declared*, failing later as a 401 |
+
+The fourth had **two carriers**, not one: an exported space or tab, and `NAME=" "` in a `.env` file,
+where the loader's own quote-stripping turned a quoted space into a bare one. The second is the
+harder case, because the extraction logic *produced* the bad value rather than passing one through —
+a check written against "what the file contains" would not have seen it.
+
+**So the rule for this seam, and it is the one worth carrying into the rotation design in
+views-appwrite#9 (O1):**
+
+1. **Read one name out of a file; never source a file to get one name.**
+2. **Assert the value that arrives, never that a name exists.** A presence check is not a
+   verification step. It cannot distinguish a rotated key from a stale one, a key from whitespace, or
+   one identity's key from another's — and all three have now happened.
+3. Treat a whitespace-only value as absent, and `unset` the name, so that what a loader reports and
+   what the child receives are the same thing.
+
+**A constraint pulls against rule 2, and it is recorded here so that nobody resolves it by printing
+something.** Verification must not render the value. views-models already pins this for the secret
+with `test_the_secret_value_is_never_rendered`, and **a digest is not an escape hatch**: a short
+secret's digest is brute-forceable, so emitting one is emitting the secret slowly. So *assert the
+value that arrives* means comparing, in memory, against what the loader recorded that it set —
+never emitting either side, never logging a digest of a secret, and never writing one to an
+artefact. The comparison's output is a name and a verdict. **Read**, raised by the views-models
+session on 2026-11-29 while designing their validator (their #761).
+
+**And do not read "there is a test for it" as "the property holds".** views-postprocessing's
+`test_the_environment_refusal_logs_names_and_never_values` guards the **output**: it sets a sentinel
+secret, triggers the refusal, and asserts the sentinel reaches no log record. A function that began
+reading values and comparing them in memory would still pass it — correctly, because this prohibition
+permits exactly that. The test forbids *emitting*, not *reading*. **Read**, reported by that session
+on 2026-11-29.
+
+The fourth instance is **read** — views-models PR #760, reported 2026-11-29, open at the time of
+writing and not re-run here.
+
+### The same shape outside credentials: a negative search result
+
+**The family is not only about environments.** On 2026-11-29 the views-postprocessing session
+searched this repository for rule 2 and reported that it existed nowhere but in a commit subject. It
+was in the body of the file they had pinned. The command was
+`git grep -n "assert the value that arrives"` — case-sensitive, carrying the wording of the commit
+*subject* (*"not that a name exists"*) against a body that says *"never"* and opens with a capital
+`A`. Two near misses in one command, and a confident `no match`. My own first search for the same
+sentence missed it too, by the capital alone.
+
+**So: a negative result from a search is evidence about the search, not about the code.** It is rule
+2 wearing different clothes — the tool reported on the *name* of the thing rather than on the thing,
+and the answer was *no*. The operational form of this warning, with the commands that avoid it, is in
+`docs/boundary_tests.md` under the note on the instrument; it is cross-referenced here because the
+two were being kept apart as a tooling quirk and a credential hazard when they are one shape.
+
+### One repository cannot acquire this shape, and how it got there is the transferable part
+
+**views-postprocessing is structurally immune, verified by that session on 2026-11-29 rather than
+assumed. Read.** Its `tests/env_declaration/test_the_dotenv_borrow_is_dead` forbids the mechanism by
+**AST parse rather than by text search** — it catches an import of `dotenv`, or a call to
+`load_dotenv`, `find_dotenv` or `dotenv_values`, anywhere in the package. Exactly four modules there
+read the environment, each `os.getenv` on one name at a time.
+
+Two things make that worth copying rather than admiring. The guard forbids the **mechanism**, not the
+symptom, so it cannot be satisfied by a loader that sources a file carefully. And it parses rather
+than greps, which matters on this platform specifically: the shell's `grep` skips paths a
+`.gitignore` matches, so a text-search guard can report clean while the thing it forbids sits in a
+tracked file.
+
+### The counterweight, which matters as much as the rule
+
+**Applying rule 3 destroys information, and the platform has only one copy of it left.** Once a
+loader treats whitespace as absent and `unset`s the name, a mistyped key and a key nobody set arrive
+downstream as **the same absence**. views-postprocessing named this consequence and views-models
+registered it as their **C-202**: the distinction now survives in exactly one `echo` line in one shell
+function. Nothing downstream consumes it, no exit code reflects it, no artefact records it. A later
+tidy-up that merged those two messages into one would delete this platform's only way to tell *"the
+operator mistyped it"* from *"nobody set it"*, and nothing would report the loss. It is guarded there
+by a test requiring the two messages to differ. **Read**, reported 2026-11-29.
+
+**So O1's design carries both halves.** Having stopped trusting that a name is present, do not also
+stop recording *why* it was not: a verification step says which value arrived, **and** an absence says
+which kind of absence it was.
+
 ## 4. Every surface that holds a key value
 
 Measured across all 19 repositories on 2026-11-12. **Tier A is authoritative: missing one causes an

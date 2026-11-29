@@ -577,6 +577,57 @@ read the current list as the complete set of objections.
 
 ---
 
+### 2026-11-29 — Answered: what the gateway offers is **two layers, not one**
+
+This ADR's own *Still open* section recorded on 2026-11-24 that *what operations it offers* is the
+load-bearing decision rather than a loose end. Feathers answers it, and the answer is cheaper than
+either of the two shapes we had been arguing between.
+
+*Working Effectively with Legacy Code*, ch. 15 "My Application Is All API Calls", p. 199, gives two
+techniques for code that is nothing but vendor calls. **Skin and Wrap the API** mirrors the vendor's
+interface as closely as possible; it suits a small API, a dependency you want *completely* separated,
+and code you cannot test through the API — *"we have the chance to get all of our code under test
+except for a thin layer of delegation."* **Responsibility-Based Extraction** names operations in your
+own higher-level words, at the cost that *"we might not be able to get the code we've extracted under
+test."* His resolution: *"Many teams use both techniques: a thin wrapper for testing and a
+higher-level wrapper to present a better interface to their application."*
+
+**So the gateway has both, and the decision is which faces outward.**
+
+- **Outward, over HTTP: VIEWS' words.** Audiences and runs. Routes shaped like the vendor's own
+  API — buckets, documents, collections — would be its vocabulary republished over HTTP, which is the
+  one thing this whole effort exists to stop.
+- **Inward: a thin skin that mirrors the SDK**, and it is the only code in the platform that imports
+  it. Thin enough to read in one sitting, and deliberately not where any delivery rule lives.
+
+Feathers also names the failure mode this program is most prone to, and it is worth quoting because it
+is a temptation rather than a mistake: *"The immediate temptation is to say that we don't really need
+tests. After all, we aren't really doing anything significant; we're just calling a method here and
+there… Many legacy projects have started from those humble beginnings."*
+
+**Four consequences from Newman, *Monolith to Microservices*, ch. 5 "Growing Pains", read the same
+day.** Every pain in that chapter is keyed to the number of services and the number of developers, and
+at one service and one maintainer most of it does not apply — no ownership model, no service registry,
+no orchestrator, no distributed tracing. Four do apply:
+
+1. **Orphaning is the likeliest bad ending.** Not an outage: a service still running a year from now
+   that nobody is certain how to deploy, restore or change. Newman reports teams who could not find
+   the source code. This earns a requirement of its own beside point 6: before the gateway carries a
+   delivery, the repository states what it does, how it is deployed, how it is restored, and who
+   consumes it.
+2. **Breaking the contract is cheaper here than the literature assumes** — *"if the same team handles
+   both consumer and producer, you could do a lock-step release"* — and stops being cheap the moment a
+   partner consumes the gateway directly rather than through a VIEWS API.
+3. **The stub is a deliverable.** A consumer must be workable without the gateway running.
+4. **A new failure mode reaches three consumers.** A store failure stops being a return value in their
+   own process and becomes a service that did not answer. Their current code has no such case.
+
+**What this does not change.** The decision list above stands: a service, nobody installs it, delivery
+boundary only, one consumer at a time, proven by a real request. What it adds is the internal shape,
+and an operability requirement that was not previously written down.
+
+---
+
 ## Consequences for existing documents
 
 This supersedes the plan in `docs/roadmap_shared_client.md` for a published library adopted by four repositories in sequence. The first step of that plan — migrating `views-pipeline-core` to the renamed Appwrite interface, in its own repository — is untouched and is still the correct first action.
