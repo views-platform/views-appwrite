@@ -160,15 +160,46 @@ gets it by sourcing the file. **Sourcing sets every name in the file, not the on
 precisely the one a rotation creates: after the shell is updated and before the file is. A rotation
 could therefore appear to succeed while the old key went on being used.
 
-**Two rules follow, and they belong to whoever is rotating:**
+**The same thing happens in the operator's own shell, and nothing warns them there either.**
+`set -a; . /root/.secrets; set +a` on the GPU pod, run *after* exporting a freshly rotated key,
+overwrites it with the file's value by the same mechanism. **Checked 2026-11-29** at views-models
+`d05f050d`: `tools/podrun/pod_run_fao_delivery.sh` **sources nothing itself** — it has no executable
+sourcing line, and `/root/.secrets` appears twice as text only, a comment at `:159` and an `echo` of
+the shape at `:241`. So this one is visible and deliberate rather than hidden in a library, and the
+ordering is the operator's to get right. The outcome is identical. *(An earlier note here guessed that
+script did the sourcing. It does not; the views-models session checked and was right.)*
 
-1. **Read one name out of a file; never source a file to get one name.** That is how views-models
-   fixed it.
-2. **A rotation is verified by the value that arrives at the far end, never by a name being present.**
-   §3's warning — the name is not the key — applies to verification as much as to inventory.
+**Why that script is the one that holds a publish secret at all. Checked 2026-11-29.** The three
+rented-hardware runners refuse any Appwrite credential by pattern rather than by roster —
+`compgen -v | grep -E '^APPWRITE_'` at `pod_run_baseline_arms.sh:130`, `pod_run_chrome_box.sh:258`
+and `pod_run_crafd_chain.sh:242` — which is why a name nobody enumerated is still caught.
+`pod_run_fao_delivery.sh` is not one of them: it is the laptop-side delivery driver and it *requires*
+the datastore credential.
 
-Any consumer that sources a dotenv file to pick up a single variable has this shape, so the first rule
-is worth grepping for before the next rotation rather than after it.
+### The family, now with four instances
+
+Each was found independently, in a different place, by a different session. The shape is the same
+every time: **a check asked whether a name was there, and the answer was yes.**
+
+| | What was present | What arrived |
+|---|---|---|
+| §3 | `APPWRITE_DATASTORE_API_KEY`, everywhere | four different keys, depending on the machine |
+| §3.1, library | the name, exported | the pre-rotation value, from a sourced file |
+| §3.1, operator shell | the name, exported | the pre-rotation value, from `/root/.secrets` |
+| views-models PR #760 | the name, declared | whitespace — accepted as *declared*, failing later as a 401 |
+
+**So the rule for this seam, and it is the one worth carrying into the rotation design in
+views-appwrite#9 (O1):**
+
+1. **Read one name out of a file; never source a file to get one name.**
+2. **Assert the value that arrives, never that a name exists.** A presence check is not a
+   verification step. It cannot distinguish a rotated key from a stale one, a key from whitespace, or
+   one identity's key from another's — and all three have now happened.
+3. Treat a whitespace-only value as absent, and `unset` the name, so that what a loader reports and
+   what the child receives are the same thing.
+
+The fourth instance is **read** — views-models PR #760, reported 2026-11-29, open at the time of
+writing and not re-run here.
 
 ## 4. Every surface that holds a key value
 
