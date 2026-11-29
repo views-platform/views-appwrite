@@ -225,6 +225,20 @@ session on 2026-11-29 while designing their validator (their #761).
 The fourth instance is **read** — views-models PR #760, reported 2026-11-29, open at the time of
 writing and not re-run here.
 
+### One repository cannot acquire this shape, and how it got there is the transferable part
+
+**views-postprocessing is structurally immune, verified by that session on 2026-11-29 rather than
+assumed. Read.** Its `tests/env_declaration/test_the_dotenv_borrow_is_dead` forbids the mechanism by
+**AST parse rather than by text search** — it catches an import of `dotenv`, or a call to
+`load_dotenv`, `find_dotenv` or `dotenv_values`, anywhere in the package. Exactly four modules there
+read the environment, each `os.getenv` on one name at a time.
+
+Two things make that worth copying rather than admiring. The guard forbids the **mechanism**, not the
+symptom, so it cannot be satisfied by a loader that sources a file carefully. And it parses rather
+than greps, which matters on this platform specifically: the shell's `grep` skips paths a
+`.gitignore` matches, so a text-search guard can report clean while the thing it forbids sits in a
+tracked file.
+
 ### The counterweight, which matters as much as the rule
 
 **Applying rule 3 destroys information, and the platform has only one copy of it left.** Once a
