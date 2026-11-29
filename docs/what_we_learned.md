@@ -396,6 +396,138 @@ per repository, which is the actual open question here.
 
 ---
 
+## 6. Feathers, *Working Effectively with Legacy Code* — ch. 4, 6, 13, 14 and 15 read 2026-11-28 and 2026-11-29
+
+### What the source says
+
+**Ch. 14, "Dependencies on Libraries Are Killing Me", p. 197.** *"Avoid littering direct calls to
+library classes in your code. You might think that you'll never change them, but that can become a
+self-fulfilling prophecy."* And: *"Every hard-coded use of a library class is a place where you could
+have had a seam."* Where a library cannot be faked out under test, *"sometimes the best thing you can
+do is write a thin wrapper over the classes that you need to separate out."*
+
+**Ch. 15, "My Application Is All API Calls", p. 199.** Two warnings and two techniques.
+
+The warnings. *"Systems that are littered with library calls are harder to deal with than homegrown
+systems… it is often hard to see how to make the structure better because all you can see are the API
+calls. Anything that would've been a hint at a design just isn't there."* And the temptation that
+produces the mess: *"The immediate temptation is to say that we don't really need tests. After all, we
+aren't really doing anything significant; we're just calling a method here and there… Many legacy
+projects have started from those humble beginnings."*
+
+The techniques, and the choice between them:
+
+- **Skin and Wrap the API** — an interface that mirrors the vendor's as closely as possible. Good when
+  the API is relatively small, when you want to *completely* separate out the dependency, and when you
+  cannot test through the API. *"When we skin and wrap an API, we have the chance to get all of our
+  code under test except for a thin layer of delegation from the wrapper to the real API classes."*
+- **Responsibility-Based Extraction** — extract methods with higher-level names, so the code depends on
+  higher-level interfaces rather than low-level API calls. Good when the API is more complicated. The
+  cost: *"we might not be able to get the code we've extracted under test."*
+
+And the resolution, which is the sentence that matters most for this repository: *"Many teams use both
+techniques: a thin wrapper for testing and a higher-level wrapper to present a better interface to
+their application."*
+
+**Ch. 4, "The Seam Model", p. 29 and ch. 13, "Characterization Tests", p. 186** are already used by the
+migration plan: every seam has an enabling point outside the code, and a characterization test records
+what the code does rather than what it should do.
+
+### What it changes for us
+
+**It answers ADR-012's own load-bearing open question — what operations the gateway offers — and the
+answer is "two layers, not one".** The gateway's HTTP routes speak VIEWS' words: audiences and runs.
+Inside it, a thin skin mirrors Appwrite exactly and is the only code that touches the SDK. One layer
+would force a choice between a testable boundary and a clean face; two gives both, and Feathers says
+plainly that using both is normal rather than gold-plating.
+
+**It names the failure mode a thin gateway is most likely to have.** A program that is nothing but
+vendor calls, where no design is visible and where nobody writes tests because *"we're just calling a
+method here and there"*. The gateway is precisely that kind of program, so the discipline has to be
+deliberate: the skin layer is thin enough to read, and the higher layer carries the tests.
+
+**It rules out one tempting shape.** Routes shaped like the vendor's own API — buckets, documents,
+collections — would be the vendor's vocabulary republished over HTTP. That is skin-and-wrap *as the
+public face*, which Feathers offers as a testing device, not as the interface an application should
+see.
+
+### What it does not settle
+
+How thick the higher layer should be. Feathers' Responsibility-Based Extraction pulls application
+logic in alongside the API calls, which is exactly what this platform must not do: the gateway is not
+where delivery logic lives. The line between "the operation named in VIEWS' words" and "the rules of a
+delivery" is ours to hold, and nothing in the chapter draws it for us.
+
+---
+
+## 7. Newman, *Monolith to Microservices* — ch. 2, 3 and 4 read 2026-11-28; ch. 5 read 2026-11-29
+
+### What the source says
+
+**Ch. 3 gives the migration mechanics** the plan is built from. *Branch by Abstraction* in five steps:
+create an abstraction for the functionality to be replaced; change clients to use it; create a new
+implementation, dormant; switch; clean up the abstraction and remove the old implementation. *Parallel
+Run*: call both implementations and compare, with the old one remaining the source of truth until the
+comparison earns the switch.
+
+**Ch. 4 names the gateway.** The *Database Wrapping Service* hides a store behind a thin service,
+*"moving database dependencies to become service dependencies"*, and is recommended where the schema
+underneath is too hard to pull apart — explicitly *"a stepping stone to more fundamental changes"*.
+*Synchronize Data in Application* moves a store in three steps: bulk copy; write to both and read from
+the old; write to both and read from the new; then retire.
+
+**Ch. 5, "Growing Pains", is the one that changes our expectations**, and the way it is organised is
+the finding. Every pain in it is keyed to *scale* — the number of services and the number of
+developers. *"Don't think of adopting microservices as flipping a switch; think about it as turning a
+dial."* Ownership models, service registries, desired-state management, log aggregation and
+distributed tracing all arrive further up that dial than this platform will ever be.
+
+Four of its pains do not depend on scale:
+
+- **Breaking changes.** *"Eliminate accidental breaking changes. Think twice before making a breaking
+  change. If you need to make one, give your consumers time to migrate."* Prefer expansion to the
+  contract over alteration. An explicit schema catches structural breaks; only tests catch semantic
+  ones. And the exemption that applies to us: *"if the same team handles both consumer and producer,
+  you could do a lock-step release… within a single team it can be easier to manage the release
+  coordination — just don't make a habit of it!"*
+- **Local developer experience.** Each new service is one more thing that has to be running, or
+  stubbed, before anyone can work on a consumer.
+- **Monitoring and troubleshooting.** A failure that used to be a return value in your own process
+  becomes a service that did not answer.
+- **Orphaned services.** *"No one in the company is taking ownership or responsibility for them… if
+  this service does stop working, or does require a change, people are at a loss as to what to do."*
+  He reports teams who could not find the source code. The Financial Times' answer is a registry plus a
+  *System Operability Score* — a checked list of the things a service needs in order to be operable at
+  all.
+
+### What it changes for us
+
+**It shrinks the expected cost of running one service, and says which four things to actually guard.**
+Most of the microservices literature's apparatus is priced for an estate this platform will not have.
+Buying a service registry, tracing or an orchestrator here would be machinery without a problem.
+
+**It names the likeliest bad ending, and it is not an outage.** It is the orphaned service: the
+gateway still running a year from now, with nobody certain what it does, how it is deployed or how it
+would be restored, and therefore nobody willing to touch it. For a platform maintained two or three
+hours a week this is the risk that deserves a story of its own rather than a line in a runbook.
+
+**It lowers one risk we had priced too high.** Breaking the gateway's contract is expensive when other
+teams consume it. Here one person owns both sides, so a lock-step release is available and Newman
+calls that acceptable within a team. The price rises the moment a partner consumes the gateway
+directly rather than through a VIEWS API.
+
+**It adds two things to the migration plan**: the stub that lets a consumer be worked on without the
+gateway running is a deliverable rather than an afterthought, and the consumers need new failure
+handling for "no answer", which is not a case their current code has.
+
+### What it does not settle
+
+The one-service case is under-covered by the book, which is honest about being written from
+large-estate experience. Where it says a pain arrives "at around N services", we are extrapolating
+downward from anecdote. Treat the four pains above as the ones to watch, not as a complete list.
+
+---
+
 ## What four books did to the question — the synthesis, and why it was late
 
 **Written 2026-11-27**, after the maintainer pointed out that four books had been read and no
