@@ -142,6 +142,34 @@ time twice.
 **Therefore the inventory below is keyed by console key, never by variable name.** If you are
 holding a checklist organised by variable name, throw it away.
 
+### 3.1 Sourcing a dotenv file to read one name silently reinstates every other name in it
+
+**Reproduced in views-models on 2026-11-29**, before it ever reached a rotation — their #755, PR #758,
+merged `7e124af2`. **Read**: reported by that session, not re-run here.
+
+The shape. A loader needs one new name out of `.env` — in their case the CRAF'd publisher key — and
+gets it by sourcing the file. **Sourcing sets every name in the file, not the one you came for.** So:
+
+- the operator exports a freshly rotated `APPWRITE_DATASTORE_API_KEY` into the shell;
+- `.env` still holds the pre-rotation value, which is exactly the state a rotation creates;
+- the loader sources `.env` for the publisher key and replaces the rotated value with the stale one;
+- **exit 0, no warning.** The child process received the old key while the shell held the new one.
+
+**Why nothing caught it.** Their validator asserts that the *name* is exported. It never asserts which
+*value* arrives. A presence check cannot see this class of fault at all, and the window it opens is
+precisely the one a rotation creates: after the shell is updated and before the file is. A rotation
+could therefore appear to succeed while the old key went on being used.
+
+**Two rules follow, and they belong to whoever is rotating:**
+
+1. **Read one name out of a file; never source a file to get one name.** That is how views-models
+   fixed it.
+2. **A rotation is verified by the value that arrives at the far end, never by a name being present.**
+   §3's warning — the name is not the key — applies to verification as much as to inventory.
+
+Any consumer that sources a dotenv file to pick up a single variable has this shape, so the first rule
+is worth grepping for before the next rotation rather than after it.
+
 ## 4. Every surface that holds a key value
 
 Measured across all 19 repositories on 2026-11-12. **Tier A is authoritative: missing one causes an
