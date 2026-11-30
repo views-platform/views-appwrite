@@ -628,6 +628,34 @@ and an operability requirement that was not previously written down.
 
 ---
 
+### 2026-11-30 — Point 4's exclusions are sequencing, and this entry says what the end state is
+
+Point 4 puts provisioning and the wider data platform out of scope, and says provisioning is
+*"excluded from the first release"*. That has been read — by this repository's own sessions, more
+than once — as a permanent exemption, and it is not. **The end state is that Appwrite appears in no
+repository except this one.** Points 1 and 2 already say so; point 4 orders the work.
+
+**The reason point 4 gives for provisioning does not reach where the code lives.** It is that
+creating buckets, tables and indexes *"needs the highest privileges"*, which is an argument about
+what a long-running service may hold. **Checked 2026-11-30** at views-pipeline-core `63384fa`:
+`modules/appwrite/provisioning.py` is already a command-line tool — it ends in `main(argv)` and
+`if __name__ == "__main__"`, it is invoked as
+`python -m views_pipeline_core.modules.appwrite.provisioning ensure-bucket`, and nothing on the
+delivery path imports it. `modules/appwrite/audit/` has its own `__main__.py` and no caller inside
+that repository either. Both are operator tools that happen to live beside the client.
+
+So they can move here **as command-line tools, not as routes**: the operator runs them with the
+provisioning key, the service never holds it, and the privilege separation point 4 exists to protect
+survives untouched. What changes is that the SDK leaves views-pipeline-core.
+
+**The measure, stated so it cannot be scoped down again:** zero files importing the Appwrite SDK
+outside this repository. **Checked 2026-11-30** the platform total is 35 — views-pipeline-core 18,
+views-faoapi 11, views-crafdapi 6 — and six of pipeline-core's are the package, including one
+outside the module at `managers/prediction/vendor_faults.py`. Test 4 passing in the two partner APIs
+is a milestone on the way, not the finish.
+
+---
+
 ## Consequences for existing documents
 
 This supersedes the plan in `docs/roadmap_shared_client.md` for a published library adopted by four repositories in sequence. The first step of that plan — migrating `views-pipeline-core` to the renamed Appwrite interface, in its own repository — is untouched and is still the correct first action.
