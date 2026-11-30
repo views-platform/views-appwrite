@@ -722,25 +722,34 @@ API key. The exception to watch is their separate *abuse* limiting, which names 
 aggressively instead of using webhooks"* and is not clearly covered by that exemption — see the
 traffic shape below, which is exactly that.
 
-**Egress is nowhere near mattering. Console reading, 24 hours to 2026-11-30: 2.1 MB total
-bandwidth.** About 60 MB a month at that rate. Bandwidth is a metered plan resource and an exhausted
-allowance denies API access, so it is worth knowing — but at this volume a shared cache would save
-nothing, and **the decision that the gateway does not cache stands on measurement rather than on
-argument alone.**
+**Egress is nowhere near mattering. Console readings of the `crafdapi` project, 2026-11-30:**
 
-**And the measurement found something the question was not asking.** Of **872 requests in 24 hours,
-868 — 99.5% — were GETs against one metadata table**, steady at 30–45 per hour around the clock.
-Storage saw **4 requests and 11.3 KB in the entire day**, with no file downloads at all.
+| window | bandwidth | requests |
+|---|---|---|
+| 24 hours | **2.1 MB** | 872, of which **868 (99.5%)** are GETs on one metadata table |
+| 1–30 November | **10.3 MB** | 10.2 MB of it on that same table |
 
-So Appwrite is currently used almost entirely as **a thing to poll for freshness**, and barely at all
-as a file store. That polled table is precisely what ADR-016 proposes to remove when a VIEWS-owned
-prediction store answers *which run is newest*. **On these numbers the store move deletes roughly 99%
-of this platform's Appwrite traffic** — which is a far larger result than the cache question that
-produced it, and it strengthens ADR-016 with a number rather than an argument.
+Bandwidth is a metered plan resource and an exhausted allowance denies API access, so it is worth
+knowing — but **ten megabytes in a month** is not a volume a shared cache can improve. **The decision
+that the gateway does not cache now stands on a measurement rather than on argument alone.**
 
-**What is not measured.** One quiet day, with no delivery in it, so a delivery day's file traffic is
-unknown; the 30-day console view would catch one. The figures are a console reading, not a request
-this session made.
+**And the measurement found something the question was not asking.** Storage traffic in that project
+for the whole of November was **17 KB — listing buckets, with no file transfer at all.** Everything
+else is one metadata table being polled 30–45 times an hour, around the clock, beginning on
+25 November and continuing since. Per this seam's own registry reading of 2026-11-25 that table has
+thirteen columns, three indexes and **zero rows**.
+
+So in this project Appwrite is used **entirely as a thing to poll for freshness** and not at all as a
+file store. The polled table is precisely what ADR-016 removes when a VIEWS-owned prediction store
+answers *which run is newest*. **On these numbers the store move deletes essentially all of this
+project's Appwrite traffic** — a far larger result than the cache question that produced it, and it
+supports ADR-016 with a number rather than an argument.
+
+**Scope, corrected the same day it was written.** Both readings are the **`crafdapi` project only** —
+the paths are `tables/crafd/rows`. **The shared datastore project is unmeasured**: it holds the
+shelf, the FAO audience bucket, and everything views-pipeline-core writes, and it has its own usage
+page nobody has opened. Do not generalise these figures to the platform until that one is read. The
+figures are an operator console reading relayed to this session, not a request this session made.
 
 ---
 
