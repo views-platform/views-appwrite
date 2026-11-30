@@ -148,6 +148,12 @@ One more thing, easy to miss and important: **every call to Appwrite is already 
 
 ## Still open
 
+- **Does Appwrite rate-limit requests or charge for egress?** Unmeasured, and nobody has read the
+  vendor's terms on either. It is the single condition that would reverse the 2026-11-30 decision
+  that the gateway does not cache: a shared cache saves calls in a way three separate caches cannot.
+  Cheap to answer — it is a page of terms and one measured burst of requests.
+
+
 **Which host it starts on.** Proposed: the `views-faoapi` host, as the heaviest reader. Easy to move later.
 
 **What operations it offers.** To be drafted from the existing call sites and checked against two interfaces that already exist in the right shape — `views-postprocessing`'s five-method store port, and `views-pipeline-core`'s `DatastoreModule`, 771 lines and twelve methods, every one of them expressed in terms of forecasts rather than in terms of Appwrite. **Amended 2026-11-24:** that sentence was verified and holds for the method *names*, but three of the twelve signatures pass an Appwrite-issued file id across the boundary. Deciding the operations therefore means deciding who issues identifiers, not only what the routes are called. See the challenge entry of the same date.
@@ -653,6 +659,56 @@ outside this repository. **Checked 2026-11-30** the platform total is 35 — vie
 views-faoapi 11, views-crafdapi 6 — and six of pipeline-core's are the package, including one
 outside the module at `managers/prediction/vendor_faults.py`. Test 4 passing in the two partner APIs
 is a milestone on the way, not the finish.
+
+---
+
+### 2026-11-30 — Decided: **the gateway does not cache**
+
+Each consumer keeps its own local copy of a downloaded file, as all three do today. The gateway
+fetches and passes on.
+
+**Why this was a decision rather than an omission.** `views-pipeline-core`'s Appwrite client carries
+about **515 lines** of file caching, and the two partner APIs carry their own. Moving it here would
+have made it roughly a third of the gateway's eventual size — about 1,600 lines rather than 1,100 —
+so leaving it out is the difference between a service that can be ignored and one that has to be
+operated.
+
+**Three independent grounds, checked in the library on 2026-11-30.**
+
+**1. It fails Ousterhout's test for moving complexity inward.** *A Philosophy of Software Design*,
+ch. 8 (claim C-863): *"Pulling complexity downward should not be taken too far. It makes sense only
+when (a) the complexity is closely related to the class's existing functionality, (b) it will
+simplify many callers, and (c) it simplifies the class's interface."* Applied here: **(a) no** — the
+gateway's job is hiding Appwrite, and keeping a copy of a downloaded file contains nothing about
+Appwrite; **(b) doubtful** — a consumer serving per-request would keep a local copy anyway rather
+than pay a network hop each time, so its own cache does not disappear; **(c) no** — it adds no
+operation and a disk to manage.
+
+**2. A cache is something to operate, and this platform has one maintainer.** Nygard, *Release It!*
+ch. 5 (C-1071): *"Every mechanism that accumulates resources — log files, database rows, in-memory
+caches — must have a corresponding mechanism that recycles those resources at the same rate or
+greater, otherwise it will eventually overflow and cause failures. Systems should run indefinitely
+without human intervention; the need for recurring manual maintenance encourages administrators to
+stay logged in, leading to 'fiddling' — unforced errors from human touches on production systems."*
+And ch. 10 (C-1089): *"Caching is a double-edged sword: unbounded caches consume memory needed for
+request handling… Every cache also needs an invalidation strategy."* A gateway with a cache is a
+gateway you have to log into, and logging in is where the mistakes come from.
+
+**3. It mixes two kinds of data.** Helland, *Data on the Outside versus Data on the Inside* (C-6470):
+inside data is encapsulated and mutable; outside data is transmitted, immutable and uniquely
+identified. A cache is inside data; the files crossing this boundary are outside data. Not a
+prohibition, but a gateway holding both is holding two kinds of thing.
+
+**What this costs, stated so it is not a surprise.** In views-pipeline-core the download path and its
+cache are tangled — the download method is mostly cache logic. Separating them when that client moves
+is real work rather than a clean lift. The decision is still worth it, because the alternative is
+paying for that entanglement forever rather than once.
+
+❔ **The one condition that would reverse this, and it is not measured.** If Appwrite rate-limits
+requests or charges for egress, a single shared cache saves calls in a way three separate caches
+cannot. Nobody has read the vendor's terms on either point. **If that turns out to be true, this
+decision flips and Nygard's warnings become a cost to accept rather than avoid.** Tracked as an open
+question in §"Still open" rather than left in this entry.
 
 ---
 
