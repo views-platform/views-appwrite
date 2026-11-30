@@ -124,6 +124,14 @@ rule — *similar shape is not evidence*. About **250 lines** are genuinely shar
 
 ## 5. What has been decided, and by whom
 
+- **Appwrite appears in no repository except this one. That is the end state, and it is not
+  negotiable by a clause.** Zero files importing the SDK anywhere else — including command-line
+  tools, audit tooling and provisioning, not only the delivery path and not only the two partner
+  APIs. ADR-012 points 1 and 2 say this already. **Where a document excludes something — "out of
+  scope by point 4", "excluded from the first release" — that is sequencing, not an exemption.**
+  Before leaving any Appwrite code outside this repository, check whether the reason the exclusion
+  gave still holds today. Twice it did not. The operator has had to restate this many times; do not
+  make him do it again.
 - **The gateway's code lives in this repository, and the gateway is a program, not a package.**
   Operator decision, stated repeatedly and most recently on 2026-11-29. **This is not an open
   question.** Two things in this repository make it look open and neither is authority: `#214`
