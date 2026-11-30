@@ -148,10 +148,8 @@ One more thing, easy to miss and important: **every call to Appwrite is already 
 
 ## Still open
 
-- **Does Appwrite rate-limit requests or charge for egress?** Unmeasured, and nobody has read the
-  vendor's terms on either. It is the single condition that would reverse the 2026-11-30 decision
-  that the gateway does not cache: a shared cache saves calls in a way three separate caches cannot.
-  Cheap to answer — it is a page of terms and one measured burst of requests.
+- ~~**Does Appwrite rate-limit requests or charge for egress?**~~ **ANSWERED 2026-11-30, and the
+  no-cache decision stands.** See the entry below.
 
 
 **Which host it starts on.** Proposed: the `views-faoapi` host, as the heaviest reader. Easy to move later.
@@ -709,6 +707,40 @@ requests or charges for egress, a single shared cache saves calls in a way three
 cannot. Nobody has read the vendor's terms on either point. **If that turns out to be true, this
 decision flips and Nygard's warnings become a cost to accept rather than avoid.** Tracked as an open
 question in §"Still open" rather than left in this entry.
+
+---
+
+### 2026-11-30 — Measured: neither condition for a cache holds, and 99% of the traffic is the index
+
+The entry above left one question open, because it was the only thing that would reverse the
+decision. It is answered, from the vendor's documentation and from the operator's own console.
+
+**Rate limits do not apply to this platform.** Appwrite's rate-limit documentation, read 2026-11-30:
+*"Rate limits only apply to Client SDKs. Rate limits do not apply when accessing Appwrite with a
+Server SDK authenticated using an API key."* Every program here uses the Python server SDK with an
+API key. The exception to watch is their separate *abuse* limiting, which names *"polling
+aggressively instead of using webhooks"* and is not clearly covered by that exemption — see the
+traffic shape below, which is exactly that.
+
+**Egress is nowhere near mattering. Console reading, 24 hours to 2026-11-30: 2.1 MB total
+bandwidth.** About 60 MB a month at that rate. Bandwidth is a metered plan resource and an exhausted
+allowance denies API access, so it is worth knowing — but at this volume a shared cache would save
+nothing, and **the decision that the gateway does not cache stands on measurement rather than on
+argument alone.**
+
+**And the measurement found something the question was not asking.** Of **872 requests in 24 hours,
+868 — 99.5% — were GETs against one metadata table**, steady at 30–45 per hour around the clock.
+Storage saw **4 requests and 11.3 KB in the entire day**, with no file downloads at all.
+
+So Appwrite is currently used almost entirely as **a thing to poll for freshness**, and barely at all
+as a file store. That polled table is precisely what ADR-016 proposes to remove when a VIEWS-owned
+prediction store answers *which run is newest*. **On these numbers the store move deletes roughly 99%
+of this platform's Appwrite traffic** — which is a far larger result than the cache question that
+produced it, and it strengthens ADR-016 with a number rather than an argument.
+
+**What is not measured.** One quiet day, with no delivery in it, so a delivery day's file traffic is
+unknown; the 30-day console view would catch one. The figures are a console reading, not a request
+this session made.
 
 ---
 
