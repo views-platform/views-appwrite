@@ -148,10 +148,8 @@ One more thing, easy to miss and important: **every call to Appwrite is already 
 
 ## Still open
 
-- **Does Appwrite rate-limit requests or charge for egress?** Unmeasured, and nobody has read the
-  vendor's terms on either. It is the single condition that would reverse the 2026-11-30 decision
-  that the gateway does not cache: a shared cache saves calls in a way three separate caches cannot.
-  Cheap to answer — it is a page of terms and one measured burst of requests.
+- ~~**Does Appwrite rate-limit requests or charge for egress?**~~ **ANSWERED 2026-11-30, and the
+  no-cache decision stands.** See the entry below.
 
 
 **Which host it starts on.** Proposed: the `views-faoapi` host, as the heaviest reader. Easy to move later.
@@ -709,6 +707,49 @@ requests or charges for egress, a single shared cache saves calls in a way three
 cannot. Nobody has read the vendor's terms on either point. **If that turns out to be true, this
 decision flips and Nygard's warnings become a cost to accept rather than avoid.** Tracked as an open
 question in §"Still open" rather than left in this entry.
+
+---
+
+### 2026-11-30 — Measured: neither condition for a cache holds, and 99% of the traffic is the index
+
+The entry above left one question open, because it was the only thing that would reverse the
+decision. It is answered, from the vendor's documentation and from the operator's own console.
+
+**Rate limits do not apply to this platform.** Appwrite's rate-limit documentation, read 2026-11-30:
+*"Rate limits only apply to Client SDKs. Rate limits do not apply when accessing Appwrite with a
+Server SDK authenticated using an API key."* Every program here uses the Python server SDK with an
+API key. The exception to watch is their separate *abuse* limiting, which names *"polling
+aggressively instead of using webhooks"* and is not clearly covered by that exemption — see the
+traffic shape below, which is exactly that.
+
+**Egress is nowhere near mattering. Console readings of the `crafdapi` project, 2026-11-30:**
+
+| window | bandwidth | requests |
+|---|---|---|
+| 24 hours | **2.1 MB** | 872, of which **868 (99.5%)** are GETs on one metadata table |
+| 1–30 November | **10.3 MB** | 10.2 MB of it on that same table |
+
+Bandwidth is a metered plan resource and an exhausted allowance denies API access, so it is worth
+knowing — but **ten megabytes in a month** is not a volume a shared cache can improve. **The decision
+that the gateway does not cache now stands on a measurement rather than on argument alone.**
+
+**And the measurement found something the question was not asking.** Storage traffic in that project
+for the whole of November was **17 KB — listing buckets, with no file transfer at all.** Everything
+else is one metadata table being polled 30–45 times an hour, around the clock, beginning on
+25 November and continuing since. Per this seam's own registry reading of 2026-11-25 that table has
+thirteen columns, three indexes and **zero rows**.
+
+So in this project Appwrite is used **entirely as a thing to poll for freshness** and not at all as a
+file store. The polled table is precisely what ADR-016 removes when a VIEWS-owned prediction store
+answers *which run is newest*. **On these numbers the store move deletes essentially all of this
+project's Appwrite traffic** — a far larger result than the cache question that produced it, and it
+supports ADR-016 with a number rather than an argument.
+
+**Scope, corrected the same day it was written.** Both readings are the **`crafdapi` project only** —
+the paths are `tables/crafd/rows`. **The shared datastore project is unmeasured**: it holds the
+shelf, the FAO audience bucket, and everything views-pipeline-core writes, and it has its own usage
+page nobody has opened. Do not generalise these figures to the platform until that one is read. The
+figures are an operator console reading relayed to this session, not a request this session made.
 
 ---
 
