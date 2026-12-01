@@ -148,6 +148,10 @@ One more thing, easy to miss and important: **every call to Appwrite is already 
 
 ## Still open
 
+- ~~**Does Appwrite rate-limit requests or charge for egress?**~~ **ANSWERED 2026-11-30, and the
+  no-cache decision stands.** See the entry below.
+
+
 **Which host it starts on.** Proposed: the `views-faoapi` host, as the heaviest reader. Easy to move later.
 
 **What operations it offers.** To be drafted from the existing call sites and checked against two interfaces that already exist in the right shape — `views-postprocessing`'s five-method store port, and `views-pipeline-core`'s `DatastoreModule`, 771 lines and twelve methods, every one of them expressed in terms of forecasts rather than in terms of Appwrite. **Amended 2026-11-24:** that sentence was verified and holds for the method *names*, but three of the twelve signatures pass an Appwrite-issued file id across the boundary. Deciding the operations therefore means deciding who issues identifiers, not only what the routes are called. See the challenge entry of the same date.
@@ -625,6 +629,127 @@ no orchestrator, no distributed tracing. Four do apply:
 **What this does not change.** The decision list above stands: a service, nobody installs it, delivery
 boundary only, one consumer at a time, proven by a real request. What it adds is the internal shape,
 and an operability requirement that was not previously written down.
+
+---
+
+### 2026-11-30 — Point 4's exclusions are sequencing, and this entry says what the end state is
+
+Point 4 puts provisioning and the wider data platform out of scope, and says provisioning is
+*"excluded from the first release"*. That has been read — by this repository's own sessions, more
+than once — as a permanent exemption, and it is not. **The end state is that Appwrite appears in no
+repository except this one.** Points 1 and 2 already say so; point 4 orders the work.
+
+**The reason point 4 gives for provisioning does not reach where the code lives.** It is that
+creating buckets, tables and indexes *"needs the highest privileges"*, which is an argument about
+what a long-running service may hold. **Checked 2026-11-30** at views-pipeline-core `63384fa`:
+`modules/appwrite/provisioning.py` is already a command-line tool — it ends in `main(argv)` and
+`if __name__ == "__main__"`, it is invoked as
+`python -m views_pipeline_core.modules.appwrite.provisioning ensure-bucket`, and nothing on the
+delivery path imports it. `modules/appwrite/audit/` has its own `__main__.py` and no caller inside
+that repository either. Both are operator tools that happen to live beside the client.
+
+So they can move here **as command-line tools, not as routes**: the operator runs them with the
+provisioning key, the service never holds it, and the privilege separation point 4 exists to protect
+survives untouched. What changes is that the SDK leaves views-pipeline-core.
+
+**The measure, stated so it cannot be scoped down again:** zero files importing the Appwrite SDK
+outside this repository. **Checked 2026-11-30** the platform total is 35 — views-pipeline-core 18,
+views-faoapi 11, views-crafdapi 6 — and six of pipeline-core's are the package, including one
+outside the module at `managers/prediction/vendor_faults.py`. Test 4 passing in the two partner APIs
+is a milestone on the way, not the finish.
+
+---
+
+### 2026-11-30 — Decided: **the gateway does not cache**
+
+Each consumer keeps its own local copy of a downloaded file, as all three do today. The gateway
+fetches and passes on.
+
+**Why this was a decision rather than an omission.** `views-pipeline-core`'s Appwrite client carries
+about **515 lines** of file caching, and the two partner APIs carry their own. Moving it here would
+have made it roughly a third of the gateway's eventual size — about 1,600 lines rather than 1,100 —
+so leaving it out is the difference between a service that can be ignored and one that has to be
+operated.
+
+**Three independent grounds, checked in the library on 2026-11-30.**
+
+**1. It fails Ousterhout's test for moving complexity inward.** *A Philosophy of Software Design*,
+ch. 8 (claim C-863): *"Pulling complexity downward should not be taken too far. It makes sense only
+when (a) the complexity is closely related to the class's existing functionality, (b) it will
+simplify many callers, and (c) it simplifies the class's interface."* Applied here: **(a) no** — the
+gateway's job is hiding Appwrite, and keeping a copy of a downloaded file contains nothing about
+Appwrite; **(b) doubtful** — a consumer serving per-request would keep a local copy anyway rather
+than pay a network hop each time, so its own cache does not disappear; **(c) no** — it adds no
+operation and a disk to manage.
+
+**2. A cache is something to operate, and this platform has one maintainer.** Nygard, *Release It!*
+ch. 5 (C-1071): *"Every mechanism that accumulates resources — log files, database rows, in-memory
+caches — must have a corresponding mechanism that recycles those resources at the same rate or
+greater, otherwise it will eventually overflow and cause failures. Systems should run indefinitely
+without human intervention; the need for recurring manual maintenance encourages administrators to
+stay logged in, leading to 'fiddling' — unforced errors from human touches on production systems."*
+And ch. 10 (C-1089): *"Caching is a double-edged sword: unbounded caches consume memory needed for
+request handling… Every cache also needs an invalidation strategy."* A gateway with a cache is a
+gateway you have to log into, and logging in is where the mistakes come from.
+
+**3. It mixes two kinds of data.** Helland, *Data on the Outside versus Data on the Inside* (C-6470):
+inside data is encapsulated and mutable; outside data is transmitted, immutable and uniquely
+identified. A cache is inside data; the files crossing this boundary are outside data. Not a
+prohibition, but a gateway holding both is holding two kinds of thing.
+
+**What this costs, stated so it is not a surprise.** In views-pipeline-core the download path and its
+cache are tangled — the download method is mostly cache logic. Separating them when that client moves
+is real work rather than a clean lift. The decision is still worth it, because the alternative is
+paying for that entanglement forever rather than once.
+
+❔ **The one condition that would reverse this, and it is not measured.** If Appwrite rate-limits
+requests or charges for egress, a single shared cache saves calls in a way three separate caches
+cannot. Nobody has read the vendor's terms on either point. **If that turns out to be true, this
+decision flips and Nygard's warnings become a cost to accept rather than avoid.** Tracked as an open
+question in §"Still open" rather than left in this entry.
+
+---
+
+### 2026-11-30 — Measured: neither condition for a cache holds, and 99% of the traffic is the index
+
+The entry above left one question open, because it was the only thing that would reverse the
+decision. It is answered, from the vendor's documentation and from the operator's own console.
+
+**Rate limits do not apply to this platform.** Appwrite's rate-limit documentation, read 2026-11-30:
+*"Rate limits only apply to Client SDKs. Rate limits do not apply when accessing Appwrite with a
+Server SDK authenticated using an API key."* Every program here uses the Python server SDK with an
+API key. The exception to watch is their separate *abuse* limiting, which names *"polling
+aggressively instead of using webhooks"* and is not clearly covered by that exemption — see the
+traffic shape below, which is exactly that.
+
+**Egress is nowhere near mattering. Console readings of the `crafdapi` project, 2026-11-30:**
+
+| window | bandwidth | requests |
+|---|---|---|
+| 24 hours | **2.1 MB** | 872, of which **868 (99.5%)** are GETs on one metadata table |
+| 1–30 November | **10.3 MB** | 10.2 MB of it on that same table |
+
+Bandwidth is a metered plan resource and an exhausted allowance denies API access, so it is worth
+knowing — but **ten megabytes in a month** is not a volume a shared cache can improve. **The decision
+that the gateway does not cache now stands on a measurement rather than on argument alone.**
+
+**And the measurement found something the question was not asking.** Storage traffic in that project
+for the whole of November was **17 KB — listing buckets, with no file transfer at all.** Everything
+else is one metadata table being polled 30–45 times an hour, around the clock, beginning on
+25 November and continuing since. Per this seam's own registry reading of 2026-11-25 that table has
+thirteen columns, three indexes and **zero rows**.
+
+So in this project Appwrite is used **entirely as a thing to poll for freshness** and not at all as a
+file store. The polled table is precisely what ADR-016 removes when a VIEWS-owned prediction store
+answers *which run is newest*. **On these numbers the store move deletes essentially all of this
+project's Appwrite traffic** — a far larger result than the cache question that produced it, and it
+supports ADR-016 with a number rather than an argument.
+
+**Scope, corrected the same day it was written.** Both readings are the **`crafdapi` project only** —
+the paths are `tables/crafd/rows`. **The shared datastore project is unmeasured**: it holds the
+shelf, the FAO audience bucket, and everything views-pipeline-core writes, and it has its own usage
+page nobody has opened. Do not generalise these figures to the platform until that one is read. The
+figures are an operator console reading relayed to this session, not a request this session made.
 
 ---
 

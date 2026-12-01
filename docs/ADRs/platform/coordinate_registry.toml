@@ -18,7 +18,7 @@
 [meta]
 contract = "The Appwrite Seam Contract"
 former_contract_name = "PLATFORM-001"   # retired 2026-07-31 by ADR-011
-version = "1.9.3"                          # Versions in lockstep with the contract (§10);
+version = "1.9.4"                          # Versions in lockstep with the contract (§10);
                                            # docs/validate_docs.sh checks 7 and 8 enforce it.
 obliges_consumers_since = "1.5.2"          # THE NUMBER A CONSUMER SHOULD PIN AGAINST (§10.1).
                                            # Derived: the newest [edition] row with
@@ -208,6 +208,36 @@ summary = "Removed the retired [unmodelled.session_auth_email_password] entry; c
 [edition."1.5.2"]
 obliges_consumers = true
 summary = "NEW [contract.UNCRAFD_CONSUMER_DOCUMENT_NAME]. A contract row names two parties and asks each to bind to it (vpp#238, views-crafdapi#53)."
+
+[edition."1.9.4"]
+obliges_consumers = false
+summary = """A name is minted for the key views-faoapi has been using all along.
+
+`[secret.APPWRITE_FAOAPI_SERVER_API_KEY]` is added. The console key `faoapi-server` was created
+by the operator 2026-11-11 and the key inventory has recorded it since v1.8.1, but this file
+carried no slot for it — while its sibling `APPWRITE_CRAFDAPI_SERVER_API_KEY` has had one since
+v1.9.0. With no slot to use, views-faoapi invented the coordinate name locally, which is the
+pathology this file's own commentary exists to remove. The asymmetry was the defect, not the
+name: the spelling in the new slot is the one that repository already uses.
+
+Requested by views-faoapi#634 (their register C-357, Tier 2); tracked here as
+views-appwrite#208. Locations read at views-faoapi `5f2d241` on 2026-12-01.
+
+WHAT THE SLOT DOES NOT DO. It does not enumerate the key's scopes — the inventory records four,
+all reads, from a console reading, and §8 says a console reading is not a capability. The
+enumeration is views-faoapi#601. And it does not close §9 O2's faoapi half: that service now
+loads under its own key while still validating callers with theirs, and whether that answers O2
+belongs to that repository and the operator.
+
+ALSO IN THIS EDITION, and it is the smaller edit with the longer reach: the contract now states
+that when a fact is superseded in place, the superseding note NAMES the downstream repositories
+known to cite the superseded fact. Asked for by the views-postprocessing session 2026-12-01, which
+measured four stale citations of sibling issues — gaps of 37, 14, 27 and 20 days — and found that
+the 2026-08-26 remedy for the first two re-created the mechanism by re-pointing both at
+views-appwrite#171, answered 2026-11-11 and unnoticed for twenty days.
+
+ADDITIVE; OBLIGES NOBODY. No clause changes, no value changes, nothing to re-pin;
+obliges_consumers_since stays at 1.5.2."""
 
 [edition."1.9.3"]
 obliges_consumers = false
@@ -1371,6 +1401,66 @@ note = """THE VARIABLE NAME IS NEW ON PURPOSE. `APPWRITE_DATASTORE_API_KEY` alre
 different key values on four different machines, which `key_inventory_and_rotation.md` §2 records
 as having cost real time twice (C-256). A fifth meaning on a fifth machine would deepen the
 defect. This key gets a name nothing else uses.
+
+The secret VALUE is not recorded here and never will be. The operator holds it."""
+
+[secret.APPWRITE_FAOAPI_SERVER_API_KEY]
+class = "secret"
+status = """ISSUED and IN USE. The console key `faoapi-server` was created by the operator
+2026-11-11 (þing-04 G2-1) and `key_inventory_and_rotation.md` has recorded it since v1.8.1. What
+did not exist until this edition is a NAME for it here, which is why views-faoapi had to invent
+one locally — the pathology this file exists to remove. Minted 2026-12-01 (v1.9.4) at the request
+of views-faoapi#634 (their register C-357, Tier 2); tracked here as views-appwrite#208."""
+console_key_name = "faoapi-server"
+carrier = """/home/views-faoapi-deploy/.env.faoapi-server-key — a file of its own, written by
+`bash bootstrap.sh serverkey` and NEVER sourced from a `.env`. Declared at
+`deployment/views-faoapi.service:35` as `EnvironmentFile=-`, with the leading `-` so the unit
+starts when the file is absent. The service's other settings arrive separately from
+`.env.faoapi` at line 23 of the same unit. Nygard, Release It! §12.2: a configured credential is
+kept apart from other configuration.
+
+SECOND SURFACE, and it is the one that was missed. The same key is a views-faoapi GitHub Actions
+secret, used by `.github/workflows/data-freshness.yml`. `key_inventory_and_rotation.md` §4 calls
+it "the holder its own runbook forgot" (register C-345) and records why it is dangerous: a dead
+key there leaves the job GREEN rather than red — it stops reporting, which looks like nothing
+being wrong.
+
+LOCATIONS READ AT views-faoapi `5f2d241` on 2026-12-01: `managers/forecast_loader.py:54`,
+`deployment/bootstrap.sh:127,139,142`, `deployment/views-faoapi.service:23,35`."""
+consumer = "views-faoapi"
+issued_by = "operator"
+identity = """the views-faoapi serving process's background loader, and the daily freshness
+monitor — an instance of the read tier (D4), one per reading identity x environment."""
+scopes = """FOUR, all reads — `key_inventory_and_rotation.md` §4, from an operator console
+reading of 2026-11-11.
+
+NOT ENUMERATED HERE AND NOT PROVEN. §8's standing rule is that a scope set is proven by a request
+and never by a console reading or a call-site trace, and this platform has paid for that rule
+three times. The enumeration is views-faoapi#601's job. Until a request proves them, this row
+records a count taken from a console, which §8 says is not a capability."""
+behaviour = """THREE RULES, stated by the consumer's own loader at `forecast_loader.py:5-30` and
+recorded here because they are properties of the seam, not of that file.
+
+ONE: there is no fallback. The key is read from this name and nowhere else. It does not fall back
+to `APPWRITE_DATASTORE_API_KEY`, and it never reaches for a caller's `X-API-Key`. A fallback would
+quietly restore reading storage under the caller's credential.
+
+TWO: without it the service still starts. The read returns nothing, having said at CRITICAL that
+nothing will ever be loaded, and the data routes answer 503 rather than serving a borrowed read.
+
+THREE: the value is never logged, nor anything derived from it — not in a log line, a metric, a
+filename or a cache label. That is contract §5.8 clause (ii), which binds in both cache modes."""
+expiry = "2027-10-29, per `key_inventory_and_rotation.md` §4. Falls due with `pipeline-core-writer`."
+answers = """NOTHING. This edition mints a name; it does not settle a question.
+
+In particular it does NOT close contract §9 **O2** for views-faoapi. O2 asks whether a serving API
+should authenticate the caller and then act under its OWN read credential instead of re-using the
+caller's key. views-faoapi now loads under its own key — which is what this slot names — while
+caller validation still presents the caller's key to the store. Whether that answers O2's faoapi
+half belongs to that repository and the operator, and a registry slot cannot decide it."""
+note = """THE VARIABLE NAME IS NOT NEW; THE SLOT IS. views-faoapi has been using this exact
+spelling since its server-key split, and `APPWRITE_CRAFDAPI_SERVER_API_KEY` has had a slot since
+v1.9.0 while its sibling did not. The asymmetry is the defect, not the name.
 
 The secret VALUE is not recorded here and never will be. The operator holds it."""
 
