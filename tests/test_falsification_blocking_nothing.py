@@ -96,6 +96,43 @@ def test_falsify_02_a_closed_decision_states_its_answer_where_consumers_cite_it(
     )
 
 
+def test_falsify_04_a_fix_is_landed_not_merely_opened() -> None:
+    """HARD, from the SECOND run of this audit on 2026-12-01.
+
+    The first run found that views-faoapi had invented a coordinate name
+    because the registry had no slot for `faoapi-server`. A slot was written,
+    a seam edition was prepared, a pull request was opened — and this session
+    reported the condition "delivered".
+
+    It was not. Checked on 2026-12-01: `APPWRITE_FAOAPI_SERVER_API_KEY` appears
+    **zero** times on `origin/development`, **zero** times on `origin/main`, and
+    **zero** times in `appwrite-seam-v1.9.3`, the newest tag. Four pull requests
+    sat open and mergeable. views-faoapi#634 was still open, because nothing had
+    changed in any ref a consumer can pin.
+
+    This repository's own definition of done says conditions are met when the
+    artefact is *delivered*, not when the sibling closes its issue. That was
+    right. What was wrong is that this session let "delivered" mean "a pull
+    request exists". **A consumer pins a tag. A branch is not a delivery.**
+
+    The shape is the same as every finding in the first run: the work existed
+    somewhere the consumer could not reach.
+    """
+    import subprocess
+
+    def count_in(ref: str) -> int:
+        out = subprocess.run(
+            ["git", "show", f"{ref}:docs/ADRs/platform/coordinate_registry.toml"],
+            cwd=REPO, capture_output=True, text=True,
+        )
+        return out.stdout.count("APPWRITE_FAOAPI_SERVER_API_KEY")
+
+    assert count_in("origin/main") > 0, (
+        "the slot views-faoapi#634 asked for is not reachable on origin/main; "
+        "a pull request is not a delivery"
+    )
+
+
 def test_falsify_03_the_identifier_owner_is_declared_in_the_contract() -> None:
     """SOFT. The same question -- who issues the identifier that callers of the
     shared store hold -- is filed open in four repositories: views-pipeline-core
