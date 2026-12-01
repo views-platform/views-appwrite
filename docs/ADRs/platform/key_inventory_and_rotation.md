@@ -297,8 +297,29 @@ inherit the process environment. That is by design, and it means they need no ro
 
 | Surface | Where | Note |
 |---|---|---|
-| `/home/views-faoapi-deploy/.env.faoapi` | declared at `views-faoapi/deployment/views-faoapi.service:23`; written by `deployment/bootstrap.sh:88` | not in any repo — lives only on the box |
+| `/home/views-faoapi-deploy/.env.faoapi` | declared at `views-faoapi/deployment/views-faoapi.service:23`; written by `deployment/bootstrap.sh:100`, **under the variable name `APPWRITE_DATASTORE_API_KEY`** | not in any repo — lives only on the box. §3 records that this name carries `faoapi-server` on this box |
+| `/home/views-faoapi-deploy/.env.faoapi-server-key` | declared at `views-faoapi/deployment/views-faoapi.service:35` as `EnvironmentFile=-`; written by `bash bootstrap.sh serverkey` (`deployment/bootstrap.sh:139`), **under the variable name `APPWRITE_FAOAPI_SERVER_API_KEY`** | **ADDED 2026-12-01. This row was missing, and it is the one the loader actually reads** — `managers/forecast_loader.py:54`, with no fallback to any other name. Reported by the views-faoapi session on views-faoapi#634 |
 | views-faoapi **Actions secret** | `.github/workflows/data-freshness.yml:75,90` | **the holder its own runbook forgot** (register **C-345**). A dead key here leaves the job **green**, not red — it stops reporting, which looks like nothing being wrong |
+
+**§3's hazard, running the other way, on one box. Checked 2026-12-01 at views-faoapi `5f2d241`.**
+
+§3 says one variable name holds four different key values. **Here one key value is held under two
+different variable names, in two files, on the same machine**: `APPWRITE_DATASTORE_API_KEY` in
+`.env.faoapi` and `APPWRITE_FAOAPI_SERVER_API_KEY` in `.env.faoapi-server-key`. `bootstrap.sh`
+writes them at `:100` and `:139` from two separate operator inputs, so **nothing makes them equal** —
+they are equal only if the operator supplied the same value twice.
+
+**Why this is the row that matters for a rotation.** A rotation driven from the old two-row table
+replaces the key in `.env.faoapi` and in the Actions secret, and misses the file the loader reads.
+The service's health endpoint keeps answering, because the loader does not raise when its key is
+absent or stale — it logs at CRITICAL and the data routes answer 503. So the failure looks like
+"the API is up but has no data", which is not a shape anyone connects to a key rotation.
+
+**Two things this entry does not establish**, because they cannot be read from a repository:
+whether the two names currently hold the same value on the box, and what still reads
+`APPWRITE_DATASTORE_API_KEY` there now that the loader reads the other name. Both are console or
+box questions for the operator. **Until they are answered, rotate all three surfaces together and
+assume neither name is redundant.**
 
 ### `crafdapi-probe` — crafdapi
 
