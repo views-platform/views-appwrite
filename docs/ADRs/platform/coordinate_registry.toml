@@ -18,7 +18,7 @@
 [meta]
 contract = "The Appwrite Seam Contract"
 former_contract_name = "PLATFORM-001"   # retired 2026-07-31 by ADR-011
-version = "1.9.4"                          # Versions in lockstep with the contract (§10);
+version = "1.9.5"                          # Versions in lockstep with the contract (§10);
                                            # docs/validate_docs.sh checks 7 and 8 enforce it.
 obliges_consumers_since = "1.5.2"          # THE NUMBER A CONSUMER SHOULD PIN AGAINST (§10.1).
                                            # Derived: the newest [edition] row with
@@ -208,6 +208,27 @@ summary = "Removed the retired [unmodelled.session_auth_email_password] entry; c
 [edition."1.5.2"]
 obliges_consumers = true
 summary = "NEW [contract.UNCRAFD_CONSUMER_DOCUMENT_NAME]. A contract row names two parties and asks each to bind to it (vpp#238, views-crafdapi#53)."
+
+[edition."1.9.5"]
+obliges_consumers = false
+summary = """The producer's write scopes are proven by a request, and the CRAF'd publisher key gains
+a surface row.
+
+THE PROOF. 2026-12-01 03:18 UTC, views-pipeline-core 3.6.0's write probe (their #609): create_file,
+create_row, delete_row and delete_file with `pipeline-core-writer`, and a row written through
+TablesDB returned by `databases.list_documents`. §2's "the write half stays console-read only" is
+superseded in place. files.write and rows.write are now established the way §8 requires, and the
+generation matrix is closed on both halves — v1.8.3 did reads, this does writes. It answers the
+producer-key half of views-postprocessing#332. Read, not re-run here.
+
+THE SURFACE ROW. `key_inventory_and_rotation.md` §4 had no row for
+APPWRITE_CRAFD_PUBLISHER_API_KEY. §4's sweep was taken 2026-11-12 and the key was created
+2026-11-25, so it was never enumerated. The console is the only carrier this repository can record;
+whether the key also went into the password manager the shared producer key declares as its source
+of truth is not recorded anywhere readable here. Answered on views-models#765.
+
+OBSERVATION-DRIVEN. No clause changes, no value changes, nothing to re-pin;
+obliges_consumers_since stays at 1.5.2."""
 
 [edition."1.9.4"]
 obliges_consumers = false
