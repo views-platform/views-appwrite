@@ -607,6 +607,61 @@ not a matter of taste.
 
 ---
 
+## 13. Is anybody stuck on us?
+
+**What it asks.** Not whether this repository's own documents are coherent — the validator answers
+that — but whether a consumer has written down, in their issue tracker, that they cannot proceed
+without something this repository owns. It is the only test here that looks outward.
+
+**Why it exists.** A falsification audit on 2026-11-30 attacked the claim *"this repo is blocking
+nothing upstream or downstream"* and falsified it: one hard finding, two soft. **All three were found
+by hand-searching other repositories.** Nothing here would have surfaced any of them. One was an
+answer that had been recorded in this repository for nineteen days while a consumer sat open-blocked
+on it; one was a registry slot nobody here knew was wanted; one was a question four repositories had
+each filed separately rather than asking once.
+
+**How to run it.** Per repository, not as an org-wide search:
+
+```bash
+for r in views-pipeline-core views-postprocessing views-faoapi views-crafdapi views-models views-publicapi; do
+  echo "== $r"
+  gh issue list --repo views-platform/$r --state open \
+    --search "views-appwrite OR seam contract OR coordinate registry" \
+    --json number,title --jq '.[] | "  #\(.number) \(.title[0:80])"'
+done
+```
+
+Then read every hit and sort it into three piles: **waiting on us** (they cannot proceed), **about us
+but theirs** (their own copy of a shared script, their own pin), and **mentions us** (a notification).
+Only the first pile counts.
+
+**Do not use `gh search issues --owner views-platform`.** On 2026-11-30 that query, with the string
+`views-appwrite`, **missed views-postprocessing#339** — an issue known to exist and to contain that
+exact string in its title. An org-wide search is not a reliable instrument here, and a check built on
+one would have reported clean while the hard finding sat open.
+
+**Cost.** Ten minutes, plus the reading. It needs the network and the GitHub API.
+
+**What it said, 2026-11-30.** Three findings. The registry had no slot for `faoapi-server`, so
+views-faoapi had invented a coordinate name locally (views-faoapi#634, their register C-357 Tier 2);
+fixed by edition v1.9.4. views-postprocessing#339 had been open since 2026-11-20 asking what
+views-appwrite#171 decided, while the answer had been here since v1.8.0; relayed 2026-12-01. And the
+identifier question was open in four repositories with no home here; given one as views-appwrite#224.
+
+**What this test cannot tell you.** It finds consumers who **wrote down** that they are waiting. A
+consumer who worked around an absence silently does not appear at all — which is exactly what three
+repositories did by each keeping their own Appwrite client, and no issue anywhere says they are
+blocked by that, because they are not: they are paying for it instead. It also cannot see a consumer
+who has not noticed yet.
+
+**Why this is not a CI guard.** It needs the network and an authenticated GitHub API, so it would be
+flaky in a pipeline, and a flaky guard teaches people to ignore guards. It is also the wrong shape for
+automation: two of its three piles require judgement about whether a sibling *can proceed*, which is
+not a thing a script decides. Run it when an edition is cut, or when someone claims this repository
+blocks nothing.
+
+---
+
 ## Coverage so far
 
 A test is "run" only where it was actually executed against that repository, not where a result was
@@ -627,6 +682,7 @@ inferred from a sibling.
 
 | 11. Vendor surface | **run, platform-wide — 18 names, 3 client constructions** | | | | | |
 | 12. Diff the copies | n/a | **run** | **run** | — | n/a, no code | — |
+| 13. Is anybody stuck on us? | **run, platform-wide 2026-11-30 — three findings** | | | | | |
 
 **Note on views-crafdapi.** It was a deliberate copy of views-faoapi, kept so the two could be
 watched drifting apart. **Test 12 is that experiment reporting its result, 2026-11-27: they have
