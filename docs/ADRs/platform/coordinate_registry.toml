@@ -229,6 +229,13 @@ enumeration is views-faoapi#601. And it does not close §9 O2's faoapi half: tha
 loads under its own key while still validating callers with theirs, and whether that answers O2
 belongs to that repository and the operator.
 
+ALSO IN THIS EDITION, and it is the smaller edit with the longer reach: the contract now states
+that when a fact is superseded in place, the superseding note NAMES the downstream repositories
+known to cite the superseded fact. Asked for by the views-postprocessing session 2026-12-01, which
+measured four stale citations of sibling issues — gaps of 37, 14, 27 and 20 days — and found that
+the 2026-08-26 remedy for the first two re-created the mechanism by re-pointing both at
+views-appwrite#171, answered 2026-11-11 and unnoticed for twenty days.
+
 ADDITIVE; OBLIGES NOBODY. No clause changes, no value changes, nothing to re-pin;
 obliges_consumers_since stays at 1.5.2."""
 
